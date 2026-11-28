@@ -1,5 +1,7 @@
-import { z, defineCollection } from "astro:content";
-import { relatedContent } from "../shared";
+import { defineCollection } from "astro:content";
+import { z } from "astro/zod";
+import { glob } from "astro/loaders";
+import { generateEntryId, relatedContent, needsTranslation } from "../shared";
 
 export const categories = [
   "introduction",
@@ -15,7 +17,11 @@ export const categories = [
  * Content collection for the Sketches showcase section of the site.
  */
 export const tutorialsCollection = defineCollection({
-  type: "content",
+  loader: glob({
+    pattern: '**/*.mdx',
+    base: "./src/content/tutorials",
+    generateId: generateEntryId,
+  }),
   schema: ({ image }) =>
     z
       .object({
@@ -32,6 +38,7 @@ export const tutorialsCollection = defineCollection({
         featuredImage: image().optional(),
         featuredImageAlt: z.string().optional(),
         relatedContent: relatedContent().optional(),
+        needsTranslation: needsTranslation(),
       })
       .refine(
         (data) => {

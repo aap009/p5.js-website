@@ -1,12 +1,18 @@
-import { z, defineCollection, reference } from "astro:content";
-
+import { defineCollection, reference } from "astro:content";
+import { glob } from "astro/loaders";
+import { z } from "astro/zod";
+import { generateEntryId, needsTranslation } from "../shared";
 
 /**
  * Content collection for the Examples section of the site.
  * Each file represents a single example.
  */
 export const examplesCollection = defineCollection({
-  type: "content",
+  loader: glob({
+    pattern: '**/*.mdx',
+    base: "./src/content/examples",
+    generateId: generateEntryId,
+  }),
   schema: ({ image }) =>
     z.object({
       // Title of the example
@@ -18,6 +24,7 @@ export const examplesCollection = defineCollection({
       relatedReference: z.array(reference("reference")).optional(),
       featuredImage: image(),
       featuredImageAlt: z.string().optional().default(""),
+      needsTranslation: needsTranslation(),
 
       // Optional list of remixes to add to license
       remix: z

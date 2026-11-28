@@ -15,10 +15,8 @@ const {
   getLanguageDisplayName,
 } = require('./utils');
 
-/**
- * Find English content files that have no translation file yet.
- * Used for stub-file generation (Week 2).
- */
+// Find English content files that have no translation file yet.
+
 function findMissingTranslations(contentTypes, languages, options = {}) {
   const { fullScan = false, testFiles = null } = options;
   const missing = [];
@@ -64,10 +62,9 @@ function pickStubFrontmatter(frontmatter, contentType) {
   return picked;
 }
 
-/**
- * Build a placeholder translation file from an English source.
- * Copies essential frontmatter (in English), sets needsTranslation: true, minimal body.
- */
+// Build a placeholder translation file from an English source.
+// Copies essential frontmatter (in English), sets needsTranslation: true, minimal body.
+
 function generateStubFromEnglish(englishPath, language, contentType = 'reference') {
   if (!englishPath.endsWith('.mdx')) {
     throw new Error(`Stub generation only supports .mdx sources (got ${englishPath})`);
@@ -79,16 +76,15 @@ function generateStubFromEnglish(englishPath, language, contentType = 'reference
 
   const stubFrontmatter = pickStubFrontmatter(frontmatter, contentType);
 
-  const stubComment = `<!--
+  const stubComment = `{/*
   Auto-generated translation stub (${language}).
-  Translate from the English source and remove needsTranslation when done.
+  Translate from the English source, then remove the 'needsTranslation: true' line entirely.
   English source: ${englishPath}
--->`;
+*/}`;
 
   const stubBody = `${stubComment}
 
-<!-- Translation needed. Replace this placeholder with the translated content. -->
-`;
+{/* Translation needed. Replace this placeholder with the translated content. */}`;
 
   const content = stringifyMdx(stubFrontmatter, stubBody);
 
@@ -241,14 +237,15 @@ async function checkTranslationStatus(changedFiles, githubTracker = null, create
   return translationStatus;
 }
 
-/**
- * Week 2: generate stub files and open one PR per language.
- */
+// generate stub files and open one PR per language.
+
 async function runStubGeneration(githubTracker, options = {}) {
   const languages = parseEnvList(process.env.STUB_LANGUAGES, SUPPORTED_LANGUAGES);
-  // All tracked content types except reference (reference stubs were handled separately).
+
+  // All tracked content types except reference (reference stubs isn't in the scope as per my discussion with mentor. Will add later if needed.
   const defaultStubContentTypes = CONTENT_TYPES.filter((type) => type !== 'reference');
-  const contentTypes = parseEnvList(process.env.STUB_CONTENT_TYPES, defaultStubContentTypes) || defaultStubContentTypes;
+  const contentTypes = parseEnvList(process.env.STUB_CONTENT_TYPES, defaultStubContentTypes);
+
   const fullScan = options.fullScan ?? process.env.STUB_FULL_SCAN === 'true';
   const dryRun = process.env.STUB_DRY_RUN === 'true';
   const parsedMaxFiles = parseInt(process.env.STUB_MAX_FILES || '50', 10);
@@ -327,13 +324,19 @@ async function runStubGeneration(githubTracker, options = {}) {
   const failures = [];
   let stubsWritten = 0;
 
+  // Sequential stubs generations per language 
+  const languageBatches = [];
+
   for (const [language, items] of limitedByLanguage) {
-    const langName = githubTracker ? githubTracker.getLanguageDisplayName(language) : getLanguageDisplayName(language);
+    const langName = githubTracker
+      ? githubTracker.getLanguageDisplayName(language)
+      : getLanguageDisplayName(language);
 
     console.log(`\n📝 Generating ${items.length} stub(s) for ${langName}:`);
 
     const stubs = [];
     const languageFailures = [];
+
     for (const item of items) {
       try {
         const stub = generateStubFromEnglish(item.englishFile, language, item.contentType);
@@ -346,14 +349,17 @@ async function runStubGeneration(githubTracker, options = {}) {
           translationPath: item.translationPath,
           error: error.message,
         };
-        languageFailures.push(failure);
-        failures.push(failure);
+        languageFailures.push(failure); // we collect the failures during stub file creation
+
+        failures.push(failure); // we collect the failues during the whole process
         console.error(`   ❌ Failed ${item.englishFile}: ${error.message}`);
       }
     }
 
     if (stubs.length === 0) {
-      console.log(`\n⚠️  No stubs generated for ${langName} (${languageFailures.length} failure(s)). Skipping PR.`);
+      console.log(
+        `\n⚠️  No stubs generated for ${langName} (${languageFailures.length} failure(s)). Skipping PR.`
+      );
       continue;
     }
 
@@ -375,16 +381,38 @@ async function runStubGeneration(githubTracker, options = {}) {
       continue;
     }
 
-    const pr = await githubTracker.createStubPullRequest(language, stubs, languageFailures);
-    if (pr) {
-      prsCreated.push({
-        language,
-        prNumber: pr.number,
-        prUrl: pr.html_url,
-        fileCount: stubs.length,
-        failureCount: languageFailures.length,
-      });
-      stubsWritten += stubs.length;
+    languageBatches.push({ language, stubs, languageFailures });
+  }
+
+  if (languageBatches.length > 0) {
+
+    // create the promises
+    const promises = languageBatches.map(({ language, stubs, languageFailures }) =>
+      githubTracker
+        .createStubPullRequest(language, stubs, languageFailures)
+        .then((pr) => ({ language, pr, stubs, languageFailures }))
+    );
+
+    // open PRs in parallel, putting all promised into one new promise
+    const settled = await Promise.allSettled(promises);
+
+    for (const result of settled) {
+      if (result.status === 'rejected') {
+        console.error(`   ❌ PR creation failed: ${result.reason?.message || result.reason}`);
+        continue;
+      }
+
+      const { language, pr, stubs, languageFailures } = result.value;
+      if (pr) {
+        prsCreated.push({
+          language,
+          prNumber: pr.number,
+          prUrl: pr.html_url,
+          fileCount: stubs.length,
+          failureCount: languageFailures.length,
+        });
+        stubsWritten += stubs.length;
+      }
     }
   }
 

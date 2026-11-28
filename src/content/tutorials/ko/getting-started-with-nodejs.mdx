@@ -1,0 +1,225 @@
+---
+title: "Node.js 시작하기"
+description: HTTP 요청을 알아보고, p5.js 프로젝트에서 Node.js를 활용해 파일을 저장하고 불러오는 동적인 프로젝트를 만드는 방법을 배워봅니다.
+category: advanced
+categoryIndex: 4
+featuredImage: ../images/featured/node.png
+featuredImageAlt: 음표가 떠 있는 p5.js 로고에서 HTTP 메서드가 표시된 화살표들이 “Internet”이라고 적힌 구름을 향하고 있습니다. 구름 위에는 “http://” 아이콘이 있습니다. 구름에서 출발한 화살표들은 “Web Server”라고 적힌 분홍색 큐브를 향하며, 큐브 위에는 Node.js 로고가 있습니다.
+relatedContent:
+  references:
+   - en/p5/async_await
+   - en/p5/loadjson
+authors:
+  - Layla Quiñones
+  - Nick McIntyre
+---
+
+이 가이드에서는 p5.js와 [Node.js](http://nodejs.org)를 함께 사용해 사용자가 만든 그림, 애니메이션, 사운드 프로젝트를 저장하고 불러오는 동적인 애플리케이션을 만들어봅니다. 예를 들어, 캔버스와 상호작용하며 만든 멜로디를 파일로 저장하는 [간단한 멜로디 앱](/tutorials/simple-melody-app/)을 만들 수 있습니다. Node.js를 사용하면 브라우저에서 바로 이러한 파일을 손쉽게 저장하고, 다시 재생하고, 편집할 수 있습니다.
+
+![음표가 떠 있는 p5.js 로고에서 HTTP 메서드가 표시된 화살표들이 “Internet”이라고 적힌 구름을 향하고 있습니다. 구름 위에는 “http://” 아이콘이 있습니다. 구름에서 출발한 화살표들은 “Web Server”라고 적힌 분홍색 큐브를 향하며, 큐브 위에는 Node.js 로고가 있습니다.](../images/advanced/node.png)
+
+이 튜토리얼은 다양한 버전의 멜로디 앱을 만드는 방법을 안내하는 총 3부작 튜토리얼의 두 번째 편입니다.
+
+- 1부: 사용자가 음계의 음들을 조합해 멜로디를 만들고 재생할 수 있는 [간단한 멜로디 앱](https://editor.p5js.org/Msqcoding/sketches/w_4t5bFYe)을 만듭니다.
+- 2부: 이 튜토리얼에서는 [Node.js](https://nodejs.org/en/about)와 [Express.js](https://expressjs.com/)로 [HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP) 요청을 라우팅하여 컴퓨터에 저장된 멜로디를 불러오고 재생하는 방법을 배웁니다.
+- 3부: 「Node.js를 활용한 멜로디 앱」(공개 예정)에서는 [간단한 멜로디 앱](https://editor.p5js.org/Msqcoding/sketches/w_4t5bFYe)에 [Node.js](https://nodejs.org/en/about)와 [Express.js](https://expressjs.com/)를 통합하는 방법을 배웁니다. 사용자가 자신의 컴퓨터에 멜로디를 저장하고 나중에 다시 불러와 재생할 수 있는, 한층 더 발전된 멜로디 앱을 만듭니다.
+
+## 사전 준비
+
+- 이 가이드는 [p5.js 입문 튜토리얼](/tutorials/get-started)에서 다루는 JavaScript의 기본 개념과 [웹 디자인 튜토리얼](/tutorials/creating-styling-html)에서 다루는 웹 개발의 기본 개념을 알고 있다고 가정합니다.
+- 이 가이드를 따라 하려면 컴퓨터에 설치된 통합 개발 환경(IDE)이 필요합니다. 선택한 IDE에서 파일을 열고 저장하는 방법을 미리 익혀두세요. [개발 환경 설정하기](/tutorials/setting-up-your-environment) 튜토리얼에서는 [Visual Studio Code](https://code.visualstudio.com/download)에서 p5.js 프로젝트를 만들고 편집하는 방법을 배울 수 있습니다.
+
+## 하이퍼텍스트 전송 프로토콜(HTTP) 소개
+
+많은 웹사이트의 URL이 왜 `https://...`로 시작하는지 궁금했던 적이 있나요? 인터넷에 연결되어 서로 통신하는 컴퓨터는 [클라이언트와 서버](https://developer.mozilla.org/en-US/docs/Learn/Getting_started_with_the_web/How_the_Web_works) 역할을 합니다. 클라이언트는 여러분이 인터넷에 접속할 때 사용하는 컴퓨터이고, 서버는 웹 페이지나 앱 등의 정보를 저장하는 컴퓨터입니다. 웹 브라우저로 [인터넷](https://developer.mozilla.org/en-US/docs/Learn/Common_questions/Web_mechanics/How_does_the_Internet_work)에 접속하면, 브라우저는 [HTTP(하이퍼텍스트 전송 프로토콜)](https://developer.mozilla.org/en-US/docs/Web/HTTP)를 사용하여 HTML 문서, 이미지, 스타일시트, 스크립트 등의 리소스가 있는 서버와 통신합니다. 브라우저에서 어떤 페이지를 보든, 화면에 표시할 웹 페이지를 가져오기 위해 웹 서버와 통신해야 합니다.
+
+[p5.js 웹 에디터](https://editor.p5js.org/)를 사용할 때 코드는 웹 브라우저 안에서 실행됩니다. 따라서 프로젝트를 불러오고, 저장하고, 수정하고, 삭제할 때 [HTTP 메서드](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods)가 사용됩니다. 사용자가 상호작용을 통해 파일을 읽거나 쓰는 앱과 프로젝트를 만들 때도, 이 과정을 안전하고 간편하게 처리하기 위해 [HTTP 메서드](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods)를 사용합니다.
+
+![p5.js 웹 에디터가 HTTP GET 메서드를 사용해 웹 서버에서 index.html, sketch.js, style.css 파일을 불러와 스케치를 표시하는 과정을 보여주는 다이어그램입니다. 화살표들은 웹 브라우저의 에디터에서 출발해 “Internet”이라고 적힌 구름을 지나 “Web Server”라고 적힌 분홍색 상자를 향합니다.](../images/advanced/client-server-diagram.svg)
+
+p5.js 프로젝트에서 HTTP 요청을 사용할 때 자주 쓰는 [HTTP 메서드](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods)는 다음과 같습니다.
+
+- [GET](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/GET): 특정 서버에서 파일을 불러와야 하는 프로젝트에서 사용합니다. GET은 일반적으로 URL로 식별되는 리소스를 가져오도록 서버에 요청합니다.
+- [POST](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/POST): 서버에 새 파일을 저장할 때 사용합니다. POST는 변경 사항을 서버에 제출하는 요청을 보냅니다.
+- [PUT](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/PUT): 서버에 있는 기존 파일을 수정하거나 교체할 때 사용합니다. PUT은 이미 존재하는 리소스를 수정하거나 교체하도록 서버에 요청합니다.
+- [DELETE](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/DELETE): 서버에 있는 기존 파일을 삭제할 때 사용합니다. DELETE는 이미 존재하는 리소스를 삭제하도록 서버에 요청합니다.
+
+### 1단계: 외부 코드 에디터에서 프로젝트 준비하기
+
+[이 프로젝트 폴더](https://github.com/MsQCompSci/melody_app_starter)를 다운로드하여 에디터에서 여세요. GitHub를 처음 사용한다면 다음과 같이 진행하세요. “&lt;&gt; Code” 버튼을 누르고 “Download Zip”을 선택합니다. 컴퓨터에 자동으로 다운로드되는 ZIP 파일에는 p5.js 프로그램을 실행하는 데 필요한 모든 p5.js 파일이 담긴 `public` 폴더, Node.js 서버를 실행하는 `server.js` 파일, 프로젝트에서 읽어올 파일이 담긴 `songs` 폴더가 들어 있습니다.
+
+![GitHub 저장소 웹 페이지에서 초록색 “&lt;&gt; Code” 버튼을 눌렀을 때 나타나는 드롭다운 메뉴의 화면입니다. 초록색 Code 버튼과 메뉴의 “Download Zip” 항목이 빨간색 원으로 강조되어 있습니다.](../images/advanced/download-zip-github.png)
+
+### 2단계: Node.js와 Express.js 설치하기
+
+[Node.js](https://nodejs.org/)는 웹 브라우저 밖에서 JavaScript 코드를 실행할 수 있는 빠르고 효율적인 실행 환경을 제공합니다. [Express.js](https://expressjs.com/)는 [Node.js](https://nodejs.org/)의 여러 작업과 메서드를 간소화하여 강력한 웹 애플리케이션을 더 쉽게 만들 수 있도록 돕는 프레임워크입니다. [Express.js](https://expressjs.com/)는 [Node.js](https://nodejs.org/)의 모듈과 기능을 사용하므로, 먼저 [Node.js](https://nodejs.org/)를 설치합니다.
+
+다음 자료에서 [Node.js](https://nodejs.org/)와 [Express.js](https://expressjs.com/)에 대해 자세히 알아볼 수 있습니다.
+
+- [Node 입문](https://www.youtube.com/watch?v=bjULmG8fqc8) — 동영상 튜토리얼
+- [Node.js란?](https://www.youtube.com/watch?v=yEHCfRWz-EI) — 동영상
+- [Node.js와 Express.js 비교](https://www.youtube.com/watch?v=HFF4NQEGG-Y) — 동영상
+- [Node.js 문서](https://nodejs.org/docs/latest/api/)
+- [Express.js 레퍼런스](https://expressjs.com/en/4x/api.html)
+
+#### Node.js 설치하기
+
+Windows와 macOS에서는 다음과 같이 설치합니다.
+
+- 설치 프로그램 다운로드: [Node.js 웹사이트](https://nodejs.org/)에서 운영체제에 맞는 설치 프로그램을 다운로드하세요. 안정성을 위해 LTS(장기 지원) 버전을 다운로드하는 것을 권장합니다.
+- 설치 프로그램 실행: 다운로드가 완료되면 설치 프로그램을 실행하고 안내에 따라 진행하세요. 이렇게 하면 [Node.js](https://nodejs.org/)와 JavaScript 패키지 관리에 사용하는 [npm](https://nodejs.org/en/learn/getting-started/an-introduction-to-the-npm-package-manager)(Node Package Manager)이 함께 설치됩니다.
+- 설치 확인: [Node.js](https://nodejs.org/)와 [npm](https://nodejs.org/en/learn/getting-started/an-introduction-to-the-npm-package-manager)이 제대로 설치되었는지 확인하려면 터미널(Windows에서는 명령 프롬프트, macOS에서는 터미널)을 열고 다음 명령어를 입력하세요.
+
+```sh
+node -v
+
+npm -v
+```
+
+컴퓨터에서 터미널을 사용하는 방법은 다음 자료를 참고하세요.
+
+- [명령 프롬프트](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/windows-commands) — Windows
+- [Mac 터미널](https://support.apple.com/guide/terminal/open-or-quit-terminal-apd5265185d-f365-44cb-8b09-71a064a42125/mac#:~:text=Click%20the%20Launchpad%20icon%20in,%2C%20then%20double%2Dclick%20Terminal) — Apple
+
+이 명령어들을 실행하면 컴퓨터에 설치된 Node.js와 npm의 버전이 표시됩니다. 예를 들어, `node -v`를 입력하고 Enter(또는 Return) 키를 누르면 터미널에 `v20.11.1`이 표시될 수 있습니다. 이는 Node.js 버전 `20.11.1`이 정상적으로 설치되었다는 뜻입니다. Node.js가 설치되어 있지 않다면, 대신 'node'를 명령어로 인식할 수 없다는 오류 메시지가 표시될 수 있습니다. 마찬가지로 `npm -v`를 입력하고 Enter 키를 누르면 `10.2.4`가 표시될 수 있습니다. npm이 설치되어 있지 않다면 오류 메시지가 나타날 수 있습니다. 경우에 따라 새로 설치한 소프트웨어가 터미널에 반영되도록 컴퓨터를 다시 시작한 후 설치 여부를 확인해야 할 수도 있습니다.
+
+#### Express.js 설치하기
+
+[`npm`](https://nodejs.org/en/learn/getting-started/an-introduction-to-the-npm-package-manager)을 사용해 Express.js를 설치합니다. 먼저 터미널에서 1단계의 프로젝트 폴더로 이동하세요. 예를 들어, `melody_app_starter-main` 폴더를 컴퓨터의 `downloads` 폴더에 다운로드했다면 다음 명령어를 입력하고 Enter 키를 눌러 이동할 수 있습니다.
+
+```sh
+cd downloads/melody_app_starter-main
+```
+
+- **[`package.json`](https://docs.npmjs.com/cli/v10/configuring-npm/package-json) 파일 만들기:** 터미널에 다음 명령어를 입력하고 Enter 키를 누르세요.
+
+  ```sh
+  npm init -y
+  ```
+
+  프로젝트 폴더에 새로 생성된 [`package.json`](https://docs.npmjs.com/cli/v10/configuring-npm/package-json) 파일의 내용이 터미널에 표시됩니다. 이 명령어는 기본값을 사용하여 새 Node.js 프로젝트를 초기화합니다. 다음과 같은 내용이 표시될 수 있습니다.
+
+  ```json
+  {
+    "name": "melody_app_starter",
+    "version": "1.0.0",
+    "description": "p5.Oscillator and Express.js",
+    "main": "server.js",
+    "scripts": {
+      "test": "echo \"Error: no test specified\" && exit 1",
+      "start": "node server.js"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC"
+  }
+  ```
+
+  자세한 내용은 [npm 레퍼런스](https://docs.npmjs.com/about-npm)의 [`package.json` 문서](https://docs.npmjs.com/cli/v10/configuring-npm/package-json)를 참고하세요.
+
+- **Express.js 설치하기:** 터미널에 다음 명령어를 입력하고 Enter 키를 누르세요.
+
+  ```sh
+  npm install express
+  ```
+
+  Express.js를 설치할 때 `npm`을 사용한다는 점을 확인하세요.
+
+- **설치 확인하기:** 터미널에 다음 명령어를 입력하고 Enter 키를 눌러 Express.js의 설치 여부를 확인할 수 있습니다.
+
+  ```sh
+  npm list
+  ```
+
+  터미널에 프로젝트에 설치된 npm 패키지가 트리 구조로 표시됩니다. Express.js가 설치되어 있다면 다음과 비슷한 내용이 보입니다.
+
+  ```text
+  melody_app_starter-main@1.0.0 /Users/..filepath
+
+  └── express@4.19.1
+  ```
+
+  이는 Express.js 버전 4.19.1이 설치되었다는 뜻입니다. 프로젝트 폴더(예: `melody_app_starter-main`) 안의 `node_modules` 폴더에서도 Express.js가 있는지 확인할 수 있습니다.
+
+- **서버 실행하기:** 터미널에 다음 명령어를 입력하고 Enter 키를 누르세요.
+
+  ```sh
+  node server.js
+  ```
+
+  모든 것이 정상적으로 설치되고 Node.js 서버가 작동하면 터미널에 다음과 같은 메시지가 표시됩니다.
+
+  ```text
+  Server running at http://localhost:3000
+  ```
+
+- **서버 테스트하기:** 웹 브라우저를 열고 [**http://localhost:3000**](http://localhost:3000)에 접속하세요. 브라우저에 빈 캔버스가 표시됩니다.
+
+### 3단계: 서버의 폴더에서 파일 이름 읽어오기
+
+- VS Code 또는 원하는 코드 에디터를 실행하고 `melody_app_starter-main` 폴더를 여세요.
+- 파일 트리를 살펴보면 모든 p5.js 파일이 담긴 `public` 폴더, Node.js 서버를 실행하는 `server.js` 파일, 프로젝트에서 읽어올 파일이 담긴 `songs` 폴더, 그리고 `README.md` 파일이 보입니다.
+- 서버에서 JSON 파일을 읽어올 수 있도록 `server.js` 파일에 HTTP [GET](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/GET) 요청을 처리하는 코드를 작성합니다. `server.js`의 `let app = express()` 아래에 다음 코드를 추가하세요.
+
+```js
+// 파일 시스템 모듈 초기화
+let fs = require('fs');
+
+// 곡 목록을 가져오는 API 엔드포인트
+app.get('/songs', (req, res) => {
+  fs.readdir('songs', (err, files) => {
+    if (err) {
+      res.status(500).send('Error reading song files');
+    } else {
+      res.json({ files });
+    }
+  });
+});
+```
+
+위 코드는 컴퓨터의 파일 시스템과 상호작용하는 데 필요한 API를 제공하는 [파일 시스템 모듈(`fs`)](https://nodejs.org/api/fs.html)을 초기화합니다. 또한 `/songs` URL로 들어오는 HTTP GET 요청을 처리하는 `app.get()` 메서드를 사용합니다. 여기서는 파일 시스템 모듈로 폴더 안의 파일 이름을 읽어온 뒤, JSON 객체 형태로 GET 요청에 대한 응답을 보냅니다.
+
+이제 GET 요청을 통해 `songs` 폴더의 파일 이름을 읽어올 수 있도록 설정했으므로, `sketch.js`에서 파일 이름들을 JSON 객체로 불러올 수 있습니다.
+
+**참고:** p5.js 2.x에서는 `preload()` 함수와 동기식 로딩 방식이 제거되었습니다. 대신 `async`/`await`와 브라우저의 `fetch` API를 사용하여 스케치에서 데이터를 사용하기 전에 불러와야 합니다. 다음과 같이 `sketch.js`를 수정할 수 있습니다.
+
+```js
+let songs;
+
+async function setup() {
+  createCanvas(400, 400);
+  // loadJSON으로 서버에서 곡 목록 불러오기
+  songs = await loadJSON('/songs');
+  console.log(songs);
+}
+
+function draw() {
+  background(220);
+}
+```
+
+브라우저의 콘솔을 열어 `songs` 변수의 출력이 다음과 비슷한지 확인하세요.
+
+```text
+{ files: [
+  "C Major Scale.json",
+  "Frere Jacques.json",
+  "Mary's Lamb.json"
+] }
+```
+
+이제 [멜로디 앱](./simple-melody-app)을 만들 준비가 되었습니다! 이 가이드의 완성된 코드는 [이 GitHub 저장소](https://github.com/MsQCompSci/melodyAppNodeStarter/tree/main)에서 확인할 수 있습니다.
+
+## 다음 단계
+
+- [`p5.Oscillator`](/reference/p5.sound/p5.Oscillator/)에 대해 알아보고 [이 예제](https://editor.p5js.org/Msqcoding/sketches/wSFTn9G9E)를 실행하며 실험해보세요.
+- [`app.post()`](https://expressjs.com/en/5x/api.html#app.post.method)와 [`fs.writeFile()`](https://nodejs.org/en/learn/manipulating-files/writing-files-with-nodejs)의 참고 문서를 살펴보며, 사용자가 p5.js 앱에서 만든 파일을 저장하는 방법을 배워보세요.
+
+## 참고 자료
+
+- [웹의 동작 방식](https://developer.mozilla.org/en-US/docs/Learn/Getting_started_with_the_web/How_the_Web_works)
+- [HTTP 메서드](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods)
+  - [GET](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/GET)
+  - [POST](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/POST)
+  - [PUT](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/PUT)
+  - [DELETE](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/DELETE)
